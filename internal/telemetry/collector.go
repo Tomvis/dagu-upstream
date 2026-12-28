@@ -157,7 +157,7 @@ func NewCollector(
 		),
 		dagRunsTotalDesc: prometheus.NewDesc(
 			"dagu_dag_runs_total",
-			"Total number of DAG runs by status (today)",
+			"Number of today's DAG runs by status",
 			[]string{"status"},
 			nil,
 		),
@@ -207,7 +207,7 @@ func NewCollector(
 		),
 		dagRunsTotalByDAGDesc: prometheus.NewDesc(
 			"dagu_dag_runs_total_by_dag",
-			"Total number of DAG runs by namespace, DAG, and status (today)",
+			"Number of today's DAG runs by namespace, DAG, and status",
 			[]string{"namespace", "dag", "status"},
 			nil,
 		),
@@ -491,7 +491,7 @@ func (c *Collector) collectNamespace(
 
 // collectDAGRunMetrics reports the runs of ns per DAG. A library DAG and a
 // DAG of the namespace that share a name share its series. When a run store
-// fails, ns reports no run, since its counters would drop.
+// fails, ns reports no run, since its counts would drop.
 func (c *Collector) collectDAGRunMetrics(ctx context.Context, ch chan<- prometheus.Metric, ns Namespace, totals *namespaceTotals) error {
 	// Get all DAG run statuses
 	// NOTE: ListStatuses by default returns only today's data (from midnight),
@@ -561,11 +561,12 @@ func (c *Collector) collectDAGRunMetrics(ctx context.Context, ch chan<- promethe
 			dagName,
 		)
 
-		// Status counts per DAG
+		// Status counts per DAG. They are gauges: they drop when a retry changes
+		// a run's status, and at midnight.
 		for status, count := range dm.statusCounts {
 			ch <- prometheus.MustNewConstMetric(
 				c.dagRunsTotalByDAGDesc,
-				prometheus.CounterValue,
+				prometheus.GaugeValue,
 				count,
 				ns.Name,
 				dagName,
@@ -641,8 +642,7 @@ func (c *Collector) collectQueueMetrics(
 }
 
 // emitNamespaceTotals reports each total that every namespace gave its part
-// of. A partial total is left out, since it reads as a drop, and a drop of a
-// counter as a reset.
+// of. A partial total is left out, since it reads as a drop.
 func (c *Collector) emitNamespaceTotals(ch chan<- prometheus.Metric, totals namespaceTotals) {
 	if !totals.runsPartial {
 		ch <- prometheus.MustNewConstMetric(
@@ -653,7 +653,7 @@ func (c *Collector) emitNamespaceTotals(ch chan<- prometheus.Metric, totals name
 		for status, count := range totals.statusCounts {
 			ch <- prometheus.MustNewConstMetric(
 				c.dagRunsTotalDesc,
-				prometheus.CounterValue,
+				prometheus.GaugeValue,
 				count,
 				status,
 			)

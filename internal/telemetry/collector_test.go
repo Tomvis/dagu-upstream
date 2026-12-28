@@ -20,6 +20,7 @@ import (
 	"github.com/dagucloud/dagu/v3/internal/serviceregistry"
 	"github.com/dagucloud/dagu/v3/internal/testutil"
 	"github.com/prometheus/client_golang/prometheus"
+	promtestutil "github.com/prometheus/client_golang/prometheus/testutil"
 	dto "github.com/prometheus/client_model/go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -326,15 +327,15 @@ func TestCollector_Collect_WithDAGRuns(t *testing.T) {
 			if *label.Name == "status" {
 				switch *label.Value {
 				case "succeeded":
-					assert.Equal(t, float64(2), *metric.Counter.Value)
+					assert.Equal(t, float64(2), metric.GetGauge().GetValue())
 				case "failed":
-					assert.Equal(t, float64(1), *metric.Counter.Value)
+					assert.Equal(t, float64(1), metric.GetGauge().GetValue())
 				case "aborted":
-					assert.Equal(t, float64(1), *metric.Counter.Value)
+					assert.Equal(t, float64(1), metric.GetGauge().GetValue())
 				case "running":
-					assert.Equal(t, float64(1), *metric.Counter.Value)
+					assert.Equal(t, float64(1), metric.GetGauge().GetValue())
 				case "queued":
-					assert.Equal(t, float64(1), *metric.Counter.Value)
+					assert.Equal(t, float64(1), metric.GetGauge().GetValue())
 				}
 			}
 		}
@@ -522,6 +523,33 @@ type sharedItem struct {
 func (i sharedItem) ID() string                   { return i.dagRun.ID }
 func (i sharedItem) Data() (*ir.DAGRunRef, error) { return &i.dagRun, nil }
 func (i sharedItem) NamespaceID() string          { return i.namespaceID }
+
+// The run counts cover today's runs by their present status, so a retry that
+// succeeds takes a run out of the failed count, and midnight empties them all.
+// As counters, both would read as resets.
+func TestCollector_RunCountsAreGauges(t *testing.T) {
+	run := &ir.DAGRunStatus{Name: "etl", Status: ir.Failed}
+	namespaces := func() []Namespace {
+		return []Namespace{{Name: "default", DAGs: dagsOf(1, nil), Runs: []*persis.DAGRunRepository{runsOf(nil, run)}, Queues: queueOf(nil)}}
+	}
+	registry := prometheus.NewRegistry()
+	registry.MustRegister(NewCollector("1.0.0", namespaces, nil, nil))
+	assertCounts := func(status string) {
+		t.Helper()
+		require.NoError(t, promtestutil.GatherAndCompare(registry, strings.NewReader(fmt.Sprintf(`
+# HELP dagu_dag_runs_total Number of today's DAG runs by status
+# TYPE dagu_dag_runs_total gauge
+dagu_dag_runs_total{status=%[1]q} 1
+# HELP dagu_dag_runs_total_by_dag Number of today's DAG runs by namespace, DAG, and status
+# TYPE dagu_dag_runs_total_by_dag gauge
+dagu_dag_runs_total_by_dag{dag="etl",namespace="default",status=%[1]q} 1
+`, status)), "dagu_dag_runs_total", "dagu_dag_runs_total_by_dag"))
+	}
+
+	assertCounts("failed")
+	run.Status = ir.Succeeded
+	assertCounts("succeeded")
+}
 
 // A store that fails leaves out the metrics it gives and every total that
 // they are part of, so that no total reads as a drop. The other namespaces

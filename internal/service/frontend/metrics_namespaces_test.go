@@ -112,11 +112,11 @@ func TestMetricsCountEveryNamespace(t *testing.T) {
 # HELP dagu_dags_total Total number of DAGs
 # TYPE dagu_dags_total gauge
 dagu_dags_total 1
-# HELP dagu_dag_runs_total Total number of DAG runs by status (today)
-# TYPE dagu_dag_runs_total counter
+# HELP dagu_dag_runs_total Number of today's DAG runs by status
+# TYPE dagu_dag_runs_total gauge
 dagu_dag_runs_total{status="succeeded"} 1
-# HELP dagu_dag_runs_total_by_dag Total number of DAG runs by namespace, DAG, and status (today)
-# TYPE dagu_dag_runs_total_by_dag counter
+# HELP dagu_dag_runs_total_by_dag Number of today's DAG runs by namespace, DAG, and status
+# TYPE dagu_dag_runs_total_by_dag gauge
 dagu_dag_runs_total_by_dag{dag="report",namespace="billing",status="succeeded"} 1
 # HELP dagu_dag_runs_queued_total Total number of DAG runs in queue
 # TYPE dagu_dag_runs_queued_total gauge
@@ -139,12 +139,12 @@ func TestMetricsCountLibraryRuns(t *testing.T) {
 	addRun(t, library, "audit", "run-3", ir.Failed)
 
 	f.assertMetrics(t, `
-# HELP dagu_dag_runs_total Total number of DAG runs by status (today)
-# TYPE dagu_dag_runs_total counter
+# HELP dagu_dag_runs_total Number of today's DAG runs by status
+# TYPE dagu_dag_runs_total gauge
 dagu_dag_runs_total{status="failed"} 1
 dagu_dag_runs_total{status="succeeded"} 2
-# HELP dagu_dag_runs_total_by_dag Total number of DAG runs by namespace, DAG, and status (today)
-# TYPE dagu_dag_runs_total_by_dag counter
+# HELP dagu_dag_runs_total_by_dag Number of today's DAG runs by namespace, DAG, and status
+# TYPE dagu_dag_runs_total_by_dag gauge
 dagu_dag_runs_total_by_dag{dag="audit",namespace="billing",status="failed"} 1
 dagu_dag_runs_total_by_dag{dag="report",namespace="billing",status="succeeded"} 2
 # HELP dagu_dag_runs_currently_running_by_dag Number of currently running DAG runs per namespace and DAG

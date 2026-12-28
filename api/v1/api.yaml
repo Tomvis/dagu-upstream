@@ -8534,8 +8534,8 @@ paths:
                   # TYPE dagu_dag_runs_queued_total gauge
                   dagu_dag_runs_queued_total 8
 
-                  # HELP dagu_dag_runs_total Total number of DAG runs by status
-                  # TYPE dagu_dag_runs_total counter
+                  # HELP dagu_dag_runs_total Number of today's DAG runs by status
+                  # TYPE dagu_dag_runs_total gauge
                   dagu_dag_runs_total{status="success"} 2493
                   dagu_dag_runs_total{status="error"} 15
                   dagu_dag_runs_total{status="aborted"} 7
